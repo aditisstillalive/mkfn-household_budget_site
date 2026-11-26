@@ -34,7 +34,7 @@ function kpis(month) {
     <article class="kpi kpi-left"><h3>${b.remaining >= 0 ? 'Left in budget' : 'Over budget'}</h3><p class="kpi-figure">${money(Math.abs(b.remaining), { whole: true })}</p>
       <span class="delta">${percent(b.used)} of ${money(b.budget, { whole: true })} used${progress < 1 ? ` · ${percent(progress)} of month gone` : ''}</span></article>
     <article class="kpi kpi-save"><h3>Kept this month</h3><p class="kpi-figure">${percent(t.savingsRate)}</p>
-      <span class="delta">${money(t.saved, { whole: true })} to savings · ${money(t.net, { whole: true, sign: true })} net</span></article>
+      <span class="delta">${money(t.saved, { whole: true })} to savings &amp; debt · ${money(t.net, { whole: true, sign: true })} net</span></article>
   </div>`;
 }
 

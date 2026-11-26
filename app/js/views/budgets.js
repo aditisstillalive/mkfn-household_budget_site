@@ -69,7 +69,7 @@ function splitCard(month) {
         return `<li><span class="swatch split-${s.key}"></span><b>${s.label}</b><span>${money(s.amount, { whole: true })} · ${percent(s.share)}</span><small class="${(s.key === 'savings' ? diff >= 0 : diff <= 0) ? 'good' : 'bad'}">${verdict}</small></li>`;
       })
       .join('')}</ul>
-    <p class="card-note">The 50/30/20 rule is a starting point: about half of take-home pay on needs, under a third on wants, and at least a fifth saved or paying down debt. Change a category's group with its ✎ button.</p></section>`;
+    <p class="card-note">The 50/30/20 rule is a starting point: about half of take-home pay on needs, under a third on wants, and at least a fifth saved or used to pay down debt (anything left unspent counts here too). Change a category's group with its ✎ button.</p></section>`;
 }
 
 export function render(root) {

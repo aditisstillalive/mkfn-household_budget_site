@@ -22,6 +22,7 @@ today, so every page has real figures you can change.
 | **Budgets** | Edit monthly limits inline, see spent/left/status per category with 3-month averages, fill the plan from averages, add, rename, recolour, regroup or delete categories, and compare the month against the 50/30/20 guideline. |
 | **Bills** | Recurring bills on a month calendar and a checklist. Ticking a bill records the payment as an expense. Overdue bills are flagged. |
 | **Goals** | Savings goals with progress rings and the monthly amount needed to hit each target date. Add money (logged as a savings transfer), withdraw, edit or delete a goal. |
+| **Debts** | Balances, rates and minimums, with a payoff planner: set an extra monthly amount, choose avalanche or snowball, and see the debt-free date, the interest paid, the interest the extra saves and the order the debts clear. You can record payments, add, edit or delete debts. |
 | **Reports** | 6 or 12 months of income vs spending, share of income kept against 20%, any category's history against its budget, income sources, and a table of every category with sparklines. |
 | **Settings** | Household name and currency, a JSON backup you can download and restore, reload the sample or start blank, and a short guide to running a household budget. |
 
@@ -39,6 +40,7 @@ app/js/sample-data.js     the seeded sample household (loaded only when there is
 app/js/format.js          money, dates, escaping
 app/js/calc.js            totals, budget vs actual, cash flow, 50/30/20, bills due, insights
 app/js/charts.js          hand-written SVG charts: donut, bars, pace line, trend line, ring, budget bar
+app/js/payoff.js          month-by-month debt payoff simulation (avalanche / snowball)
 app/js/ui.js              form dialog, confirm, toast, download helper
 app/js/views/*.js         one module per page
 ```

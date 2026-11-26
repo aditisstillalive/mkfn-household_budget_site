@@ -2,7 +2,7 @@
 // first time it is opened, so the first load carries only the shell, the store and the shared helpers.
 //
 //   #/              Overview      #/budgets   Budgets     #/goals     Savings goals   #/settings  Settings
-//   #/transactions  Transactions  #/bills     Bills       #/reports   Reports
+//   #/transactions  Transactions  #/bills     Bills       #/reports   Reports         #/debts     Debts
 //
 // A route may carry filters after "?", e.g. #/transactions?cat=groceries. window.__shotReady turns true once a
 // page is drawn, so a screenshot script knows when to capture.
@@ -16,6 +16,7 @@ const ROUTES = {
   budgets: { title: 'Budgets', monthly: true, load: () => import('./views/budgets.js') },
   bills: { title: 'Bills', monthly: true, load: () => import('./views/bills.js') },
   goals: { title: 'Savings goals', monthly: false, load: () => import('./views/goals.js') },
+  debts: { title: 'Debts', monthly: false, load: () => import('./views/debts.js') },
   reports: { title: 'Reports', monthly: true, load: () => import('./views/reports.js') },
   settings: { title: 'Settings', monthly: false, load: () => import('./views/settings.js') },
 };

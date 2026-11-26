@@ -15,6 +15,7 @@ const sampleData = () => import('./sample-data.js').then((m) => m.buildSampleDat
 /** Load saved data, or the sample household on a first visit. main.js awaits this before drawing. */
 export async function initStore() {
   state = readSaved() || (await sampleData());
+  state.debts ||= [];
   setCurrency(state.currency);
 }
 
@@ -207,6 +208,40 @@ export function contributeToGoal(id, cents) {
   commit();
 }
 
+// Debts -------------------------------------------------------------------------------------------------------
+
+export function saveDebt(debt) {
+  if (debt.id) {
+    const d = state.debts.find((x) => x.id === debt.id);
+    if (d) Object.assign(d, debt);
+  } else {
+    state.debts.push({ ...debt, id: newId('d') });
+  }
+  commit();
+}
+
+export function deleteDebt(id) {
+  state.debts = state.debts.filter((d) => d.id !== id);
+  commit();
+}
+
+/** Record a payment: the balance goes down and the payment is logged under Debt payments. */
+export function payDebt(id, cents) {
+  const debt = state.debts.find((d) => d.id === id);
+  if (!debt || !(cents > 0)) return;
+  debt.balance = Math.max(0, debt.balance - cents);
+  state.transactions.unshift({
+    id: newId('t'),
+    date: todayIso(),
+    type: 'expense',
+    categoryId: state.categories.some((c) => c.id === 'debt') ? 'debt' : expenseCategories()[0]?.id,
+    amount: cents,
+    payee: debt.name,
+    note: 'Debt payment',
+  });
+  commit();
+}
+
 // Settings ----------------------------------------------------------------------------------------------------
 
 export function updateSettings({ household, currency }) {
@@ -226,7 +261,7 @@ export async function resetToSample() {
 
 export async function startEmpty() {
   const sample = await sampleData();
-  state = { ...sample, household: 'My household', transactions: [], bills: [], goals: [], budgets: {} };
+  state = { ...sample, household: 'My household', transactions: [], bills: [], goals: [], debts: [], budgets: {} };
   commit();
 }
 
@@ -234,7 +269,7 @@ export function importData(data) {
   if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.categories)) {
     throw new Error('That file is not a Tallyhouse backup.');
   }
-  state = { bills: [], goals: [], budgets: {}, ...data };
+  state = { bills: [], goals: [], debts: [], budgets: {}, ...data };
   setCurrency(state.currency || 'USD');
   commit();
 }

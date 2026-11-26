@@ -121,7 +121,7 @@ export function groupSplit(month) {
     { key: 'wants', label: 'Wants', amount: groups.wants, share: income ? groups.wants / income : 0, guide: 0.3 },
     {
       key: 'savings',
-      label: 'Savings & surplus',
+      label: 'Savings & debt',
       amount: groups.savings + leftover,
       share: income ? (groups.savings + leftover) / income : 0,
       guide: 0.2,

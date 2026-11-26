@@ -332,6 +332,13 @@ tfoot th, tfoot td { font-weight: 700; border-bottom: 0; background: #faf6ec; }
 .goal-plan.bad { background: var(--warn-bg); color: var(--danger); }
 .goal-actions { display: flex; gap: 8px; align-items: center; margin-top: auto; }
 
+/* Debts ------------------------------------------------------------------------------------------------------ */
+.plan-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.plan-controls .field { flex: 0 1 160px; }
+.section-title { font: 600 21px var(--serif); }
+.debt { border-top: 4px solid var(--c); }
+.debt-rank { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--c) 15%, white); color: var(--c); font: 700 22px var(--serif); }
+
 /* Settings --------------------------------------------------------------------------------------------------- */
 .settings-form { display: grid; gap: 14px; justify-items: start; }
 .settings-form .field { width: 100%; }

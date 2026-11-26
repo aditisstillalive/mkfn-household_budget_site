@@ -23,6 +23,7 @@ export const CATEGORIES = [
   { id: 'clothing', name: 'Clothing', kind: 'expense', group: 'wants', color: '#b56576' },
   { id: 'pets', name: 'Pet care', kind: 'expense', group: 'wants', color: '#7d8c3c' },
   { id: 'gifts', name: 'Gifts & giving', kind: 'expense', group: 'wants', color: '#d4a5a5' },
+  { id: 'debt', name: 'Debt payments', kind: 'expense', group: 'savings', color: '#6d4c7d' },
   { id: 'savings', name: 'Savings transfers', kind: 'expense', group: 'savings', color: '#355e3b' },
 ];
 
@@ -30,7 +31,7 @@ export const CATEGORIES = [
 const BUDGETS = {
   housing: 185000, groceries: 82000, utilities: 22000, phone: 11500, transport: 28000, childcare: 64000,
   insurance: 18500, health: 9000, dining: 22000, fun: 9000, household: 10000, clothing: 9000, pets: 8000,
-  gifts: 6000, savings: 90000,
+  gifts: 6000, debt: 25000, savings: 90000,
 };
 
 const BILLS = [
@@ -43,6 +44,12 @@ const BILLS = [
   { name: 'Car & renters insurance', amount: 18500, dueDay: 25, categoryId: 'insurance', autopay: false },
   { name: 'Streaming bundle', amount: 2299, dueDay: 9, categoryId: 'fun', autopay: true },
   { name: 'Transit passes', amount: 9600, dueDay: 28, categoryId: 'transport', autopay: false },
+];
+
+// Balances as of today, APR in percent, minimum monthly payment in cents.
+const DEBTS = [
+  { name: 'Visa credit card', balance: 234000, apr: 22.9, minPayment: 7000, color: '#c0392b' },
+  { name: 'Student loan (Ada)', balance: 1480000, apr: 4.5, minPayment: 16500, color: '#6d4c7d' },
 ];
 
 const GOALS = [
@@ -122,6 +129,8 @@ export function buildSampleData() {
       }
     }
     add(day(2), 'expense', 'savings', 60000, 'Transfer to Emergency fund', 'Pay yourself first');
+    add(day(6), 'expense', 'debt', 16500, 'Student loan (Ada)', 'Minimum payment');
+    add(day(19), 'expense', 'debt', 8000, 'Visa credit card', 'Minimum plus a little');
     add(day(16), 'expense', 'savings', 25000, 'Transfer to Lisbon trip');
   }
 
@@ -145,6 +154,7 @@ export function buildSampleData() {
     transactions,
     bills,
     goals,
+    debts: DEBTS.map((d, i) => ({ id: `d${i + 1}`, ...d })),
     nextId: n + 100,
   };
 }
