@@ -1,0 +1,169 @@
+// Transactions: all the money in and out for the month, with search, filters by type and category, add, edit,
+// delete and CSV export. #/transactions?cat=<id> opens filtered to a category; ?new=expense|income opens the form.
+
+import { state, view, category, saveTransaction, deleteTransaction } from '../store.js';
+import { centsToInput, dayLabel, esc, money, monthLabel, parseMoney, todayIso } from '../format.js';
+import { txInMonth } from '../calc.js';
+import { categoryOptions, confirmAction, download, field, openForm, toast } from '../ui.js';
+import { txRow } from './transaction-row.js';
+
+const filters = { q: '', type: 'all', cat: 'all', sort: 'newest' };
+
+export function openTransactionForm(existing, type = 'expense') {
+  const t = existing || { type, date: view.month === todayIso().slice(0, 7) ? todayIso() : `${view.month}-01`, amount: 0, payee: '', note: '' };
+  const form = openForm({
+    title: existing ? 'Edit transaction' : t.type === 'income' ? 'Add income' : 'Add expense',
+    submit: existing ? 'Save changes' : 'Add',
+    body: `<div class="seg" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="type" value="expense"${t.type === 'expense' ? ' checked' : ''}><span>Expense</span></label>
+        <label><input type="radio" name="type" value="income"${t.type === 'income' ? ' checked' : ''}><span>Income</span></label></div>
+      <div class="field-row">
+        ${field('Amount', `<input name="amount" inputmode="decimal" autocomplete="off" required value="${t.amount ? centsToInput(t.amount) : ''}" placeholder="0.00">`)}
+        ${field('Date', `<input name="date" type="date" required value="${t.date}">`)}</div>
+      ${field('Payee or source', `<input name="payee" maxlength="60" value="${esc(t.payee)}" placeholder="e.g. Greenleaf Market">`)}
+      ${field('Category', `<select name="categoryId">${categoryOptions(t.type, t.categoryId)}</select>`)}
+      ${field('Note', `<input name="note" maxlength="80" value="${esc(t.note)}" placeholder="Optional">`)}`,
+    danger: existing ? { label: 'Delete', onClick: () => askDelete(existing) } : null,
+    onSubmit: (d) => {
+      const amount = parseMoney(d.amount);
+      if (!(amount > 0)) return 'Enter an amount above zero.';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return 'Pick a date.';
+      saveTransaction({ ...(existing || {}), type: d.type, amount, date: d.date, payee: d.payee.trim(), categoryId: d.categoryId, note: d.note.trim() });
+      toast(existing ? 'Transaction updated' : `${d.type === 'income' ? 'Income' : 'Expense'} of ${money(amount)} added`);
+      return null;
+    },
+  });
+  // Switching type swaps the category list.
+  form.querySelectorAll('[name=type]').forEach((r) => r.addEventListener('change', () => {
+    form.querySelector('[name=categoryId]').innerHTML = categoryOptions(r.value);
+  }));
+}
+
+function askDelete(t) {
+  confirmAction({
+    title: 'Delete transaction?',
+    message: `${t.payee || category(t.categoryId).name}, ${money(t.amount)} on ${dayLabel(t.date)}. This cannot be undone.`,
+    onConfirm: () => {
+      deleteTransaction(t.id);
+      toast('Transaction deleted');
+    },
+  });
+}
+
+function filtered(month) {
+  const q = filters.q.trim().toLowerCase();
+  const list = txInMonth(month).filter((t) => {
+    if (filters.type !== 'all' && t.type !== filters.type) return false;
+    if (filters.cat !== 'all' && t.categoryId !== filters.cat) return false;
+    if (q && !`${t.payee} ${t.note} ${category(t.categoryId).name}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const by = {
+    newest: (a, b) => (a.date < b.date ? 1 : -1),
+    oldest: (a, b) => (a.date > b.date ? 1 : -1),
+    largest: (a, b) => b.amount - a.amount,
+  }[filters.sort];
+  return list.sort(by);
+}
+
+function exportCsv(list) {
+  const rows = [['Date', 'Type', 'Category', 'Payee', 'Note', 'Amount']];
+  for (const t of list) rows.push([t.date, t.type, category(t.categoryId).name, t.payee, t.note || '', (t.amount / 100).toFixed(2)]);
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  download(`tallyhouse-${view.month}.csv`, csv, 'text/csv');
+  toast(`Exported ${list.length} transactions`);
+}
+
+function listHtml(list) {
+  if (!list.length) return '<p class="empty">No transactions match. Clear the filters or add one.</p>';
+  if (filters.sort !== 'newest' && filters.sort !== 'oldest') {
+    return `<ul class="tx-list">${list.map((t) => txRow(t, category(t.categoryId))).join('')}</ul>`;
+  }
+  const groups = new Map();
+  for (const t of list) {
+    if (!groups.has(t.date)) groups.set(t.date, []);
+    groups.get(t.date).push(t);
+  }
+  return [...groups]
+    .map(([date, items]) => {
+      const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+      return `<h3 class="day-head"><span>${dayLabel(date)}</span><span>${money(net, { sign: true })}</span></h3>
+        <ul class="tx-list">${items.map((t) => txRow(t, category(t.categoryId))).join('')}</ul>`;
+    })
+    .join('');
+}
+
+export function render(root, params) {
+  if (params.get('cat')) {
+    filters.cat = params.get('cat');
+    params.delete('cat');
+  }
+  const month = view.month;
+  const list = filtered(month);
+  const inSum = list.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const outSum = list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const catOpts = state.categories
+    .map((c) => `<option value="${c.id}"${filters.cat === c.id ? ' selected' : ''}>${esc(c.name)}</option>`)
+    .join('');
+
+  root.innerHTML = `<div class="toolbar">
+      <input class="search" type="search" name="q" placeholder="Search payee, note or category" value="${esc(filters.q)}" aria-label="Search">
+      <select name="type" aria-label="Type">
+        <option value="all">In &amp; out</option><option value="expense"${filters.type === 'expense' ? ' selected' : ''}>Spending only</option>
+        <option value="income"${filters.type === 'income' ? ' selected' : ''}>Income only</option></select>
+      <select name="cat" aria-label="Category"><option value="all">All categories</option>${catOpts}</select>
+      <select name="sort" aria-label="Sort">
+        <option value="newest">Newest first</option><option value="oldest"${filters.sort === 'oldest' ? ' selected' : ''}>Oldest first</option>
+        <option value="largest"${filters.sort === 'largest' ? ' selected' : ''}>Largest first</option></select>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" data-action="export">Export CSV</button>
+      <button type="button" class="btn btn-ghost" data-action="add-income">＋ Income</button>
+      <button type="button" class="btn btn-primary" data-action="add-expense">＋ Expense</button>
+    </div>
+    <div class="summary-strip">
+      <span><small>${esc(monthLabel(month))}</small><b>${list.length}</b> transactions</span>
+      <span><small>Money in</small><b class="in">${money(inSum)}</b></span>
+      <span><small>Money out</small><b>${money(outSum)}</b></span>
+      <span><small>Difference</small><b class="${inSum - outSum < 0 ? 'neg' : 'in'}">${money(inSum - outSum, { sign: true })}</b></span>
+      ${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
+    </div>
+    <section class="card tx-card">${listHtml(list)}</section>`;
+
+  const search = root.querySelector('.search');
+  search.addEventListener('input', () => {
+    filters.q = search.value;
+    const pos = search.selectionStart;
+    render(root, params);
+    const again = root.querySelector('.search');
+    again.focus();
+    again.setSelectionRange(pos, pos);
+  });
+  for (const name of ['type', 'cat', 'sort']) {
+    root.querySelector(`select[name=${name}]`).addEventListener('change', (e) => {
+      filters[name] = e.target.value;
+      render(root, params);
+    });
+  }
+  root.querySelector('[data-action=export]').addEventListener('click', () => exportCsv(list));
+  root.querySelector('[data-action=add-income]').addEventListener('click', () => openTransactionForm(null, 'income'));
+  root.querySelector('[data-action=add-expense]').addEventListener('click', () => openTransactionForm(null, 'expense'));
+  root.querySelector('[data-action=clear]')?.addEventListener('click', () => {
+    Object.assign(filters, { q: '', type: 'all', cat: 'all' });
+    render(root, params);
+  });
+  root.querySelector('.tx-card').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const t = state.transactions.find((x) => x.id === btn.closest('.tx').dataset.id);
+    if (!t) return;
+    if (btn.dataset.action === 'edit') openTransactionForm(t);
+    else askDelete(t);
+  });
+
+  const wantsNew = params.get('new');
+  if (wantsNew) {
+    params.delete('new');
+    history.replaceState(null, '', '#/transactions');
+    openTransactionForm(null, wantsNew === 'income' ? 'income' : 'expense');
+  }
+}
