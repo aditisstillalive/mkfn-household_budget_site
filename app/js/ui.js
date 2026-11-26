@@ -44,7 +44,7 @@ export function openForm({ title, body, submit = 'Save', danger = null, onSubmit
     });
   }
   dialog.showModal();
-  const first = form.querySelector('input:not([type=hidden]), select, textarea');
+  const first = form.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select, textarea');
   if (first) first.focus();
   return form;
 }

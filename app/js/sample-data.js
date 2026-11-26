@@ -138,7 +138,7 @@ export function buildSampleData() {
 
   return {
     version: 1,
-    household: 'Marlowe-Adeyemi household',
+    household: 'The Marlowe-Adeyemis',
     currency: 'USD',
     categories: CATEGORIES.map((c) => ({ ...c })),
     budgets: { ...BUDGETS },

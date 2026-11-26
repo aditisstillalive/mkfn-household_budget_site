@@ -3,7 +3,7 @@
 
 import { state, view, category, saveTransaction, deleteTransaction } from '../store.js';
 import { centsToInput, dayLabel, esc, money, monthLabel, parseMoney, todayIso } from '../format.js';
-import { txInMonth } from '../calc.js';
+import { spendByCategory, txInMonth } from '../calc.js';
 import { categoryOptions, confirmAction, download, field, openForm, toast } from '../ui.js';
 import { txRow } from './transaction-row.js';
 
@@ -74,6 +74,18 @@ function exportCsv(list) {
   toast(`Exported ${list.length} transactions`);
 }
 
+/** Side panel: the month's spending per category; clicking one filters the list to it. */
+function categoryPanel(month) {
+  const rows = spendByCategory(month);
+  const max = rows[0]?.amount || 1;
+  return `<aside class="card cat-panel"><header class="card-head"><h2>By category</h2><span class="muted">tap to filter</span></header>
+    <ul class="cat-filter">${rows
+      .map((r) => `<li><button type="button" data-cat="${r.category.id}" class="${filters.cat === r.category.id ? 'on' : ''}" aria-pressed="${filters.cat === r.category.id}">
+        <span class="cat-filter-top"><span><span class="swatch" style="background:${r.category.color}"></span> ${esc(r.category.name)}</span><b>${money(r.amount, { whole: true })}</b></span>
+        <span class="cat-filter-bar"><span style="width:${((r.amount / max) * 100).toFixed(1)}%;background:${r.category.color}"></span></span></button></li>`)
+      .join('') || '<li class="empty">No spending yet.</li>'}</ul></aside>`;
+}
+
 function listHtml(list) {
   if (!list.length) return '<p class="empty">No transactions match. Clear the filters or add one.</p>';
   if (filters.sort !== 'newest' && filters.sort !== 'oldest') {
@@ -116,7 +128,6 @@ export function render(root, params) {
         <option value="newest">Newest first</option><option value="oldest"${filters.sort === 'oldest' ? ' selected' : ''}>Oldest first</option>
         <option value="largest"${filters.sort === 'largest' ? ' selected' : ''}>Largest first</option></select>
       <span class="spacer"></span>
-      <button type="button" class="btn btn-ghost" data-action="export">Export CSV</button>
       <button type="button" class="btn btn-ghost" data-action="add-income">＋ Income</button>
       <button type="button" class="btn btn-primary" data-action="add-expense">＋ Expense</button>
     </div>
@@ -125,9 +136,14 @@ export function render(root, params) {
       <span><small>Money in</small><b class="in">${money(inSum)}</b></span>
       <span><small>Money out</small><b>${money(outSum)}</b></span>
       <span><small>Difference</small><b class="${inSum - outSum < 0 ? 'neg' : 'in'}">${money(inSum - outSum, { sign: true })}</b></span>
+      <span class="spacer"></span>
       ${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
+      <button type="button" class="btn btn-ghost btn-sm" data-action="export">Export CSV</button>
     </div>
-    <section class="card tx-card">${listHtml(list)}</section>`;
+    <div class="tx-layout">
+      <section class="card tx-card">${listHtml(list)}</section>
+      ${categoryPanel(month)}
+    </div>`;
 
   const search = root.querySelector('.search');
   search.addEventListener('input', () => {
@@ -149,6 +165,12 @@ export function render(root, params) {
   root.querySelector('[data-action=add-expense]').addEventListener('click', () => openTransactionForm(null, 'expense'));
   root.querySelector('[data-action=clear]')?.addEventListener('click', () => {
     Object.assign(filters, { q: '', type: 'all', cat: 'all' });
+    render(root, params);
+  });
+  root.querySelector('.cat-filter').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    filters.cat = filters.cat === btn.dataset.cat ? 'all' : btn.dataset.cat;
     render(root, params);
   });
   root.querySelector('.tx-card').addEventListener('click', (e) => {

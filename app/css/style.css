@@ -161,7 +161,17 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .toolbar-text { margin: 0; }
-.search { flex: 1 1 240px; min-width: 180px; }
+.search { flex: 1 1 220px; min-width: 160px; }
+.toolbar select { max-width: 180px; }
+.tx-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.cat-panel { position: sticky; top: 84px; }
+.cat-filter { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cat-filter button { display: grid; gap: 5px; width: 100%; padding: 7px 8px; border: 0; border-radius: 10px; background: none; cursor: pointer; text-align: left; font-size: 13.5px; }
+.cat-filter button:hover { background: #f6f1e5; }
+.cat-filter button.on { background: #fbf0d2; box-shadow: inset 0 0 0 1px #eedfb9; }
+.cat-filter-top { display: flex; justify-content: space-between; gap: 8px; }
+.cat-filter-bar { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.cat-filter-bar span { display: block; height: 100%; border-radius: 999px; }
 
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
 
@@ -353,6 +363,8 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 /* Tablet ----------------------------------------------------------------------------------------------------- */
 @media (max-width: 1100px) {
   .span-5, .span-6, .span-7 { grid-column: span 12; }
+  .tx-layout { grid-template-columns: 1fr; }
+  .cat-panel { position: static; }
   .guide-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -399,6 +411,7 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
   .toolbar-text { flex-basis: 100%; }
   .tx-actions .icon-btn { width: 28px; height: 28px; }
   .summary-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 10px 14px; }
+  .summary-strip .spacer { display: none; }
   .summary-strip b { font-size: 16px; }
   .cal-cell { min-height: 52px; padding: 2px; }
   .cal-bill { font-size: 0; height: 6px; padding: 0; border-left: 0; background: var(--c); }
