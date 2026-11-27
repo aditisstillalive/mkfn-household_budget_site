@@ -89,8 +89,14 @@ export function render(root) {
       <article class="kpi"><h3>Minimums</h3><p class="kpi-figure">${money(minimums, { whole: true })}</p><span class="delta">a month, before extra</span></article>
       <article class="kpi kpi-save"><h3>Debt-free</h3><p class="kpi-figure">${debts.length ? (chosen.feasible ? esc(monthLabel(addMonths(now, chosen.months), 'short')) : 'Never') : 'Now'}</p>
         <span class="delta">${debts.length ? `with ${money(minimums + plan.extra, { whole: true })} a month` : 'Nothing owed'}</span></article>
-      <article class="kpi kpi-left"><h3>Extra saves</h3><p class="kpi-figure">${money(Math.max(0, minOnly.interest - chosen.interest), { whole: true })}</p>
-        <span class="delta">interest vs paying minimums only${minOnly.feasible && chosen.feasible ? `, ${minOnly.months - chosen.months} months sooner` : ''}</span></article>
+      <article class="kpi kpi-left"><h3>Extra saves</h3>${!debts.length
+        ? '<p class="kpi-figure">—</p><span class="delta">Nothing owed</span>'
+        : !chosen.feasible
+          ? '<p class="kpi-figure">—</p><span class="delta">this plan never clears the debt: raise the extra amount</span>'
+          : !minOnly.feasible
+            ? '<p class="kpi-figure">Everything</p><span class="delta">minimums alone would never clear these debts</span>'
+            : `<p class="kpi-figure">${money(Math.max(0, minOnly.interest - chosen.interest), { whole: true })}</p>
+        <span class="delta">interest vs paying minimums only, ${minOnly.months - chosen.months} months sooner</span>`}</article>
     </div>
     <div class="grid">
       <section class="card span-7"><header class="card-head"><h2>Payoff plan</h2><span class="muted">combined balance</span></header>

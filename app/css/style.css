@@ -451,3 +451,6 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 
 /* Notice shown when the browser will not let the site save. */
 .storage-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--danger); font-size: 14px; }
+.storage-note p { margin: 0; }
+.storage-note .storage-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+[hidden] { display: none !important; }

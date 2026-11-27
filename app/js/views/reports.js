@@ -4,7 +4,7 @@
 import { state, view, category, expenseCategories } from '../store.js';
 import { cashflow, categoryTrend, incomeBySource } from '../calc.js';
 import { cashflowBars, trendLine } from '../charts.js';
-import { esc, money, monthLabel, percent } from '../format.js';
+import { addMonths, esc, money, monthLabel, percent } from '../format.js';
 
 const opts = { span: 12, focus: 'groceries' };
 
@@ -26,7 +26,13 @@ export function render(root) {
   const best = [...months].sort((a, b) => b.net - a.net)[0];
   if (!state.categories.some((c) => c.id === opts.focus)) opts.focus = expenseCategories()[0]?.id;
 
-  const catRows = expenseCategories()
+  // Every expense category, plus any category id still on spending in the period that no longer exists.
+  const listed = expenseCategories();
+  const first = addMonths(month, 1 - opts.span);
+  const orphanIds = new Set(state.transactions
+    .filter((t) => t.type === 'expense' && t.date.slice(0, 7) >= first && t.date.slice(0, 7) <= month && !listed.some((c) => c.id === t.categoryId))
+    .map((t) => t.categoryId));
+  const catRows = [...listed, ...[...orphanIds].map((id) => category(id))]
     .map((c) => {
       const trend = categoryTrend(c.id, month, opts.span);
       const total = trend.reduce((s, p) => s + p.amount, 0);
@@ -67,11 +73,11 @@ export function render(root) {
     <section class="card table-card"><header class="card-head"><h2>Every category, ${opts.span} months</h2></header><div class="table-scroll"><table class="report-table">
       <thead><tr><th scope="col">Category</th><th scope="col" class="num">Total</th><th scope="col" class="num">Avg / month</th><th scope="col" class="num">Budget</th><th scope="col">Trend</th><th scope="col" class="num">Share</th></tr></thead>
       <tbody>${catRows
-        .map((r) => `<tr><th scope="row"><span class="swatch" style="background:${r.c.color}"></span><button type="button" class="linkish" data-focus="${r.c.id}">${esc(r.c.name)}</button></th>
+        .map((r) => `<tr><th scope="row"><span class="swatch" style="background:${r.c.color}"></span>${listed.includes(r.c) ? `<button type="button" class="linkish" data-focus="${r.c.id}">${esc(r.c.name)}</button>` : esc(r.c.name)}</th>
           <td class="num">${money(r.total, { whole: true })}</td><td class="num">${money(r.avg, { whole: true })}</td>
           <td class="num ${r.budget && r.avg > r.budget ? 'neg' : ''}">${r.budget ? money(r.budget, { whole: true }) : '—'}</td>
           <td>${spark(r.trend, r.c.color)}</td><td class="num">${percent(r.total / (spent || 1))}</td></tr>`)
-        .join('')}</tbody></table></div></section>`;
+        .join('') || `<tr><td colspan="6" class="empty">No spending recorded in these ${opts.span} months. Add transactions and each category's totals and trend appear here.</td></tr>`}</tbody></table></div></section>`;
 
   root.querySelectorAll('[name=span]').forEach((r) => r.addEventListener('change', () => {
     opts.span = Number(r.value);

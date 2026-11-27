@@ -91,9 +91,11 @@ export function render(root) {
         const perMonth = left ? left / Math.max(1, months) : 0;
         const plan = left === 0
           ? '<p class="goal-plan good">Reached. Time to celebrate, or set the next one.</p>'
-          : months <= 0
+          : months < 0
             ? `<p class="goal-plan bad">Target month has passed with ${money(left, { whole: true })} to go. Pick a new date.</p>`
-            : `<p class="goal-plan">Save <b>${money(perMonth, { whole: true })}</b> a month for ${months} month${months === 1 ? '' : 's'} to reach it by ${esc(monthLabel(g.due))}.</p>`;
+            : months === 0
+              ? `<p class="goal-plan">Save the last <b>${money(left, { whole: true })}</b> this month to reach it by ${esc(monthLabel(g.due))}.</p>`
+              : `<p class="goal-plan">Save <b>${money(perMonth, { whole: true })}</b> a month for ${months} month${months === 1 ? '' : 's'} to reach it by ${esc(monthLabel(g.due))}.</p>`;
         return `<article class="card goal" data-id="${g.id}">
           <header class="goal-head">${ring(g.target ? g.saved / g.target : 0, g.color, { size: 84, label: `${g.name}: ${g.target ? Math.round((g.saved / g.target) * 100) : 0}%` })}
             <div><h2>${esc(g.name)}</h2><p class="goal-figs"><b>${money(g.saved, { whole: true })}</b> of ${money(g.target, { whole: true })}</p>

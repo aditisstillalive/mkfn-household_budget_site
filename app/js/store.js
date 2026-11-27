@@ -25,7 +25,10 @@ export async function initStore() {
 }
 
 /** Saving to localStorage failed (private mode, storage full or blocked); main.js shows a notice. */
-export const storage = { failed: false };
+export const storage = { failed: false, damaged: null };
+
+/** Saved data that could not be read is copied here, untouched, so it is never lost. */
+export const DAMAGED_KEY = `${KEY}.damaged`;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -45,8 +48,20 @@ function checkShape(data) {
     && (t.type === 'income' || t.type === 'expense') && Number.isFinite(t.amount));
   if (!okTx) return { error: 'Some transactions in the backup are damaged.' };
   if (!data.categories.every((c) => isObj(c) && typeof c.id === 'string' && typeof c.name === 'string')) return { error: 'Some categories in the backup are damaged.' };
+  const num = (v) => Number.isFinite(v);
+  const named = (x) => isObj(x) && typeof x.id === 'string' && typeof x.name === 'string';
+  const itemChecks = {
+    bills: (b) => named(b) && num(b.amount) && Number.isInteger(b.dueDay) && b.dueDay >= 1 && b.dueDay <= 31
+      && (b.paid === undefined || (Array.isArray(b.paid) && b.paid.every((m) => typeof m === 'string'))),
+    goals: (g) => named(g) && num(g.target) && num(g.saved) && /^\d{4}-\d{2}$/.test(g.due),
+    debts: (d) => named(d) && num(d.balance) && num(d.apr) && num(d.minPayment),
+  };
+  for (const [key, ok] of Object.entries(itemChecks)) {
+    if (data[key] && !data[key].every(ok)) return { error: `Some ${key} in the backup are damaged.` };
+  }
+  if (!Object.values(data.budgets || {}).every(num)) return { error: "The backup's budgets are damaged." };
   const clean = { household: 'My household', currency: 'USD', ...data, bills: data.bills || [], goals: data.goals || [], debts: data.debts || [], budgets: data.budgets || {} };
-  for (const b of clean.bills) if (!Array.isArray(b.paid)) b.paid = [];
+  for (const b of clean.bills) if (!b.paid) b.paid = [];
   sortTransactions(clean.transactions);
   return { state: clean };
 }
@@ -58,11 +73,20 @@ function readSaved() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const checked = checkShape(JSON.parse(raw));
+      let checked;
+      try {
+        checked = checkShape(JSON.parse(raw));
+      } catch {
+        checked = { error: 'The saved data is not valid JSON.' };
+      }
       if (checked.state) return checked.state;
+      // Never drop saved data silently: keep an untouched copy (the first one, if this happens twice) and tell the
+      // page, which offers it as a download.
+      if (!localStorage.getItem(DAMAGED_KEY)) localStorage.setItem(DAMAGED_KEY, raw);
+      storage.damaged = checked.error;
     }
   } catch {
-    /* private mode or corrupt data: fall back to the sample household */
+    /* storage blocked (private mode): fall back to the sample household */
   }
   return null;
 }
@@ -202,7 +226,7 @@ export function toggleBillPaid(id, month) {
   } else {
     bill.paid.push(month);
     const today = todayIso();
-    const due = `${month}-${String(Math.min(bill.dueDay, daysInMonth(month))).padStart(2, '0')}`;
+    const due = `${month}-${String(Math.min(Math.max(1, Math.trunc(bill.dueDay) || 1), daysInMonth(month))).padStart(2, '0')}`;
     state.transactions.unshift({
       id: newId('t'),
       date: today.startsWith(month) ? today : due,

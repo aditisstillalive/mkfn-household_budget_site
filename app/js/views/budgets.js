@@ -17,7 +17,7 @@ const PALETTE = ['#1f4e5f', '#d9822b', '#3d8fa6', '#8c5e9e', '#c0577a', '#2a9d8f
 function categoryForm(existing) {
   const c = existing || { name: '', kind: 'expense', group: 'wants', color: PALETTE[state.categories.length % PALETTE.length] };
   const others = state.categories.filter((x) => x.kind === c.kind && x.id !== c.id);
-  openForm({
+  const form = openForm({
     title: existing ? `Edit “${c.name}”` : 'New category',
     submit: existing ? 'Save' : 'Add category',
     body: `${field('Name', `<input name="name" required maxlength="32" value="${esc(c.name)}">`)}
@@ -46,13 +46,19 @@ function categoryForm(existing) {
         updateCategory(c.id, { name, color: d.color, ...(c.kind === 'expense' ? { group: d.group } : {}) });
         toast('Category saved');
       } else {
+        const cents = d.kind === 'expense' && d.budget.trim() ? parseMoney(d.budget) : 0;
+        if (Number.isNaN(cents) || cents < 0) return 'Enter the monthly budget as a number, like 250, or leave it blank.';
         const id = addCategory({ name, kind: d.kind, group: d.group || 'wants', color: d.color });
-        const cents = parseMoney(d.budget || '');
-        if (d.kind === 'expense' && cents > 0) setBudget(id, cents);
+        if (cents > 0) setBudget(id, cents);
         toast(`Added ${name}`);
       }
       return null;
     },
+  });
+  // Income categories have no group or budget, so those fields hide when Kind is Income.
+  const kind = form.querySelector('[name=kind]');
+  kind?.addEventListener('change', () => {
+    for (const name of ['group', 'budget']) form.querySelector(`[name=${name}]`).closest('.field').hidden = kind.value === 'income';
   });
 }
 
@@ -95,7 +101,14 @@ export function render(root) {
         <td class="num muted">${avg ? money(avg, { whole: true }) : '—'}</td>
         <td><button type="button" class="icon-btn" data-action="edit-cat" aria-label="Edit ${esc(c.name)}">✎</button></td></tr>`;
     })
-    .join('');
+    .join('')
+    // Spending under a category that no longer exists still counts in the totals, so it gets a row too.
+    + rows.filter((r) => !expenseCategories().some((c) => c.id === r.category.id))
+      .map((r) => `<tr class="orphan">
+        <th scope="row"><span class="swatch" style="background:${r.category.color}"></span><a href="#/transactions?cat=${esc(r.category.id)}">${esc(r.category.name)}</a><small>No category</small></th>
+        <td class="num muted">—</td><td class="num" data-label="Spent">${money(r.actual)}</td><td class="num" data-label="Left">—</td>
+        <td class="bar-cell"><span class="status status-unplanned">${STATUS.unplanned}</span></td><td class="num muted">—</td><td></td></tr>`)
+      .join('');
 
   root.innerHTML = `<div class="kpis kpis-3">
       <article class="kpi"><h3>Income in ${esc(monthLabel(month, 'short'))}</h3><p class="kpi-figure">${money(income, { whole: true })}</p><span class="delta">from transactions</span></article>

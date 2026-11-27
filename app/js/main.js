@@ -8,7 +8,7 @@
 // page is drawn, so a screenshot script knows when to capture.
 
 import { addMonths, currentMonth, monthLabel } from './format.js';
-import { initStore, state, storage, subscribe, setMonth, view } from './store.js';
+import { DAMAGED_KEY, initStore, state, storage, subscribe, setMonth, view } from './store.js';
 
 const ROUTES = {
   '': { title: 'Overview', monthly: true, load: () => import('./views/overview.js') },
@@ -37,6 +37,29 @@ storageNote.hidden = true;
 storageNote.textContent = 'This browser is not letting Tallyhouse save, so changes last only until this tab closes. '
   + 'Download a backup from Settings to keep them.';
 root.before(storageNote);
+
+// Shown when saved data could not be read: the sample is on screen, and the untouched copy can be downloaded.
+const damagedNote = document.createElement('div');
+damagedNote.className = 'storage-note';
+damagedNote.setAttribute('role', 'alert');
+damagedNote.hidden = true;
+root.before(damagedNote);
+function showDamaged() {
+  damagedNote.hidden = false;
+  damagedNote.innerHTML = '<p>Your saved budget could not be read, so the sample household is showing. A copy of the saved '
+    + 'data is kept unchanged in this browser.</p><p class="storage-actions"><button type="button" class="btn btn-ghost btn-sm" data-get>Download the saved copy</button> '
+    + '<button type="button" class="btn btn-ghost btn-sm" data-hide>Dismiss</button></p>';
+  damagedNote.querySelector('p').append(` (${storage.damaged})`);
+  damagedNote.querySelector('[data-get]').addEventListener('click', async () => {
+    const { download } = await import('./ui.js');
+    let raw = '';
+    try {
+      raw = localStorage.getItem(DAMAGED_KEY) || '';
+    } catch { /* blocked */ }
+    download('tallyhouse-saved-copy.json', raw, 'application/json');
+  });
+  damagedNote.querySelector('[data-hide]').addEventListener('click', () => { damagedNote.hidden = true; });
+}
 
 // Planning ahead is allowed up to a year out.
 const lastMonth = () => addMonths(currentMonth(), 12);
@@ -88,6 +111,7 @@ document.getElementById('month-today').addEventListener('click', () => setMonth(
 
 subscribe(draw);
 initStore().then(() => {
+  if (storage.damaged) showDamaged();
   window.addEventListener('hashchange', route);
   route();
 });

@@ -61,9 +61,11 @@ export function percent(ratio, digits = 0) {
  * in groups ("1,200" or "1.200.000") is a thousands separator. Anything else ambiguous ("12.34.56") is NaN.
  */
 export function parseMoney(text) {
-  let s = String(text ?? '').trim().replace(/[\s\u00a0'’]/g, '').replace(/^[^\d.,-]+|[^\d.,]+$/g, '');
-  const negative = s.startsWith('-');
-  if (negative) s = s.slice(1);
+  let s = String(text ?? '').trim().replace(/[\s\u00a0'’]/g, '');
+  // A minus may come before or after a currency symbol: "-$40" and "$-40" are both negative.
+  const lead = s.match(/^[^\d.,]*/)[0];
+  const negative = lead.includes('-') || lead.includes('−');
+  s = s.slice(lead.length).replace(/[^\d.,]+$/, '');
   if (!/^[\d.,]+$/.test(s)) return NaN;
   const lastDot = s.lastIndexOf('.');
   const lastComma = s.lastIndexOf(',');

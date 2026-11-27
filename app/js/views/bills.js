@@ -33,7 +33,7 @@ function billForm(existing) {
       const dueDay = Number(d.dueDay);
       if (!d.name.trim()) return 'Give the bill a name.';
       if (!(amount > 0)) return 'Enter the amount you usually pay.';
-      if (!(dueDay >= 1 && dueDay <= 31)) return 'The due day is a day of the month, 1 to 31.';
+      if (!(Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31)) return 'The due day is a whole day of the month, 1 to 31.';
       saveBill({ ...(existing || {}), name: d.name.trim(), amount, dueDay, categoryId: d.categoryId, autopay: d.autopay });
       toast(existing ? 'Bill saved' : `Added ${d.name.trim()}`);
       return null;
