@@ -1,6 +1,6 @@
 [
-  { "file": "1-overview.jpg", "path": "#/", "viewport": { "width": 1280, "height": 800 } },
-  { "file": "2-budgets.jpg", "path": "#/budgets", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "1-overview.jpg", "path": "#/", "viewport": { "width": 1280, "height": 1012 } },
+  { "file": "2-debts.jpg", "path": "#/debts", "viewport": { "width": 1280, "height": 800 } },
   { "file": "3-reports.jpg", "path": "#/reports", "viewport": { "width": 1280, "height": 800 } },
   { "file": "4-phone-transactions.jpg", "path": "#/transactions", "viewport": { "width": 390, "height": 844 } }
 ]
