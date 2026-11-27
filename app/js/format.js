@@ -14,15 +14,30 @@ function makeMoneyFormat(code, digits) {
   });
 }
 
+/** True when `code` is a currency this browser can format (e.g. "USD", "EUR"). */
+export function isCurrency(code) {
+  if (typeof code !== 'string' || !/^[A-Za-z]{3}$/.test(code)) return false;
+  try {
+    makeMoneyFormat(code, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Switch the currency used by money(); an unknown code is ignored and false is returned. */
 export function setCurrency(code) {
-  if (code === currency) return;
+  if (!isCurrency(code)) return false;
+  if (code === currency) return true;
   currency = code;
   moneyFmt = makeMoneyFormat(code, 2);
   moneyFmtShort = makeMoneyFormat(code, 0);
+  return true;
 }
 
 export function money(cents, { whole = false, sign = false } = {}) {
-  const value = (cents || 0) / 100;
+  // Round first so a figure that shows as zero never carries a sign ("−$0").
+  const value = whole ? Math.round((cents || 0) / 100) : Math.round(cents || 0) / 100;
   const text = (whole ? moneyFmtShort : moneyFmt).format(Math.abs(value));
   if (value < 0) return `−${text}`;
   return sign && value > 0 ? `+${text}` : text;
@@ -40,11 +55,38 @@ export function percent(ratio, digits = 0) {
   return `${(ratio * 100).toFixed(digits)}%`;
 }
 
-/** Parse "12.50" or "1,200" typed by a person into cents; NaN when it is not a number. */
+/**
+ * Parse an amount typed by a person into cents: "12.50", "1,200", "1,200.50", "1.200,50", "12,50" or "$ 40".
+ * When both separators appear the last one is the decimal point; a lone separator followed by exactly three digits
+ * in groups ("1,200" or "1.200.000") is a thousands separator. Anything else ambiguous ("12.34.56") is NaN.
+ */
 export function parseMoney(text) {
-  const clean = String(text).replace(/[^0-9.\-]/g, '');
-  if (clean === '' || clean === '-' || clean === '.') return NaN;
-  return Math.round(parseFloat(clean) * 100);
+  let s = String(text ?? '').trim().replace(/[\s\u00a0'’]/g, '').replace(/^[^\d.,-]+|[^\d.,]+$/g, '');
+  const negative = s.startsWith('-');
+  if (negative) s = s.slice(1);
+  if (!/^[\d.,]+$/.test(s)) return NaN;
+  const lastDot = s.lastIndexOf('.');
+  const lastComma = s.lastIndexOf(',');
+  if (lastDot !== -1 && lastComma !== -1) {
+    const dec = lastDot > lastComma ? '.' : ',';
+    const thou = dec === '.' ? ',' : '.';
+    const [int, frac, extra] = s.split(dec);
+    if (extra !== undefined || !/^\d{1,3}([.,]\d{3})*$/.test(int) || int.includes(dec)) return NaN;
+    s = `${int.split(thou).join('')}.${frac}`;
+  } else if (lastDot !== -1 || lastComma !== -1) {
+    const sep = lastDot !== -1 ? '.' : ',';
+    const parts = s.split(sep);
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0] !== '' && parts[0] !== '0' && sep === ',')) {
+      // "1,200" or "1.200.000": thousands groups.
+      if (!parts.slice(1).every((p) => p.length === 3) || !/^\d{1,3}$/.test(parts[0])) return NaN;
+      s = parts.join('');
+    } else {
+      s = parts.join('.');
+    }
+  }
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return NaN;
+  const cents = Math.round(parseFloat(s) * 100);
+  return negative ? -cents : cents;
 }
 
 export function centsToInput(cents) {
@@ -98,6 +140,13 @@ export function dayLabel(iso) {
 export function shortDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Day number and short month name for a date badge, in the reader's locale ({ day: '28', month: 'Nov' }). */
+export function dayMonth(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const parts = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).formatToParts(new Date(y, m - 1, d));
+  return { day: parts.find((p) => p.type === 'day')?.value || String(d), month: parts.find((p) => p.type === 'month')?.value || '' };
 }
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

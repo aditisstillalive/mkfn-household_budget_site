@@ -134,7 +134,7 @@ export function buildSampleData() {
     add(day(16), 'expense', 'savings', 25000, 'Transfer to Lisbon trip');
   }
 
-  transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.id.slice(1)) - Number(a.id.slice(1))));
 
   const goals = GOALS.map((g, i) => ({
     id: `g${i + 1}`,

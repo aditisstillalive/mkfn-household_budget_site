@@ -51,29 +51,37 @@ export function cashflowBars(months, { height = 220 } = {}) {
   const w = 560;
   const pad = { l: 44, r: 8, t: 12, b: 26 };
   const max = niceMax(Math.max(...months.map((m) => Math.max(m.income, m.spent))));
+  // A month that spent more than came in has a negative net; the axis drops below zero to show it.
+  const worst = Math.min(0, ...months.map((m) => m.net));
+  const min = worst < 0 ? -niceMax(-worst) : 0;
   const ih = height - pad.t - pad.b;
   const band = (w - pad.l - pad.r) / months.length;
   const bw = Math.min(22, band / 3);
-  const y = (v) => pad.t + ih - (v / max) * ih;
-  const grid = [0, 0.25, 0.5, 0.75, 1]
-    .map((p) => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${f(y(max * p))}" y2="${f(y(max * p))}" class="grid"/>
-      <text x="${pad.l - 6}" y="${f(y(max * p) + 4)}" text-anchor="end" class="axis">${moneyAxis(max * p)}</text>`)
+  const y = (v) => pad.t + ih - ((v - min) / (max - min)) * ih;
+  const levels = min < 0 ? [min, 0, max / 2, max] : [0, max * 0.25, max * 0.5, max * 0.75, max];
+  const grid = levels
+    .map((v) => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${f(y(v))}" y2="${f(y(v))}" class="grid${v === 0 && min < 0 ? ' zero' : ''}"/>
+      <text x="${pad.l - 6}" y="${f(y(v) + 4)}" text-anchor="end" class="axis">${moneyAxis(v)}</text>`)
     .join('');
   const bars = months
     .map((m, i) => {
       const x = pad.l + band * i + band / 2;
-      return `<rect x="${f(x - bw - 2)}" y="${f(y(m.income))}" width="${f(bw)}" height="${f(ih + pad.t - y(m.income))}" rx="3" class="bar-income"><title>${monthShort(m.month)} income ${money(m.income)}</title></rect>
-        <rect x="${f(x + 2)}" y="${f(y(m.spent))}" width="${f(bw)}" height="${f(ih + pad.t - y(m.spent))}" rx="3" class="bar-spent"><title>${monthShort(m.month)} spending ${money(m.spent)}</title></rect>
+      return `<rect x="${f(x - bw - 2)}" y="${f(y(m.income))}" width="${f(bw)}" height="${f(y(0) - y(m.income))}" rx="3" class="bar-income"><title>${monthShort(m.month)} income ${money(m.income)}</title></rect>
+        <rect x="${f(x + 2)}" y="${f(y(m.spent))}" width="${f(bw)}" height="${f(y(0) - y(m.spent))}" rx="3" class="bar-spent"><title>${monthShort(m.month)} spending ${money(m.spent)}</title></rect>
         <text x="${f(x)}" y="${height - 8}" text-anchor="middle" class="axis">${monthShort(m.month)}</text>`;
     })
     .join('');
-  const pts = months.map((m, i) => [pad.l + band * i + band / 2, y(Math.max(0, m.net))]);
+  const pts = months.map((m, i) => [pad.l + band * i + band / 2, y(m.net)]);
   const line = `<polyline points="${pts.map((p) => p.map(f).join(',')).join(' ')}" class="net-line"/>` +
     pts.map((p, i) => `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="4" class="net-dot"><title>${monthShort(months[i].month)} left over ${money(months[i].net)}</title></circle>`).join('');
   return `<svg class="chart" viewBox="0 0 ${w} ${height}" role="img" aria-label="Income and spending by month">${grid}${bars}${line}</svg>`;
 }
 
-/** Cumulative spending this month against a straight line from zero to the month's budget. */
+/**
+ * Cumulative spending this month against a straight line from zero to the month's budget. The x axis runs from the
+ * start of the month (0) to the end of the last day (days), and cumulative[i] is plotted at the end of day i + 1,
+ * so the even-pace line at day d is budget × d / days: the same figure monthProgress() gives the caption.
+ */
 export function paceChart(cumulative, budget, { height = 170 } = {}) {
   const w = 560;
   const pad = { l: 44, r: 10, t: 12, b: 24 };
@@ -81,18 +89,18 @@ export function paceChart(cumulative, budget, { height = 170 } = {}) {
   const last = cumulative.filter((v) => v !== null);
   const max = niceMax(Math.max(budget, ...last, 1));
   const ih = height - pad.t - pad.b;
-  const x = (i) => pad.l + (i / (days - 1)) * (w - pad.l - pad.r);
+  const x = (d) => pad.l + (d / days) * (w - pad.l - pad.r);
   const y = (v) => pad.t + ih - (v / max) * ih;
   const grid = [0, 0.5, 1]
     .map((p) => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${f(y(max * p))}" y2="${f(y(max * p))}" class="grid"/>
       <text x="${pad.l - 6}" y="${f(y(max * p) + 4)}" text-anchor="end" class="axis">${moneyAxis(max * p)}</text>`)
     .join('');
-  const pts = last.map((v, i) => `${f(x(i))},${f(y(v))}`).join(' ');
-  const area = last.length ? `<polygon points="${f(x(0))},${f(y(0))} ${pts} ${f(x(last.length - 1))},${f(y(0))}" class="pace-area"/>` : '';
-  const ticks = [1, 8, 15, 22, days].map((d) => `<text x="${f(x(d - 1))}" y="${height - 6}" text-anchor="middle" class="axis">${d}</text>`).join('');
-  const end = last.length ? `<circle cx="${f(x(last.length - 1))}" cy="${f(y(last[last.length - 1]))}" r="4.5" class="pace-dot"><title>Spent so far ${money(last[last.length - 1])}</title></circle>` : '';
+  const pts = [`${f(x(0))},${f(y(0))}`, ...last.map((v, i) => `${f(x(i + 1))},${f(y(v))}`)].join(' ');
+  const area = last.length ? `<polygon points="${pts} ${f(x(last.length))},${f(y(0))}" class="pace-area"/>` : '';
+  const ticks = [1, 8, 15, 22, days].map((d) => `<text x="${f(x(d))}" y="${height - 6}" text-anchor="${d === days ? 'end' : 'middle'}" class="axis">${d}</text>`).join('');
+  const end = last.length ? `<circle cx="${f(x(last.length))}" cy="${f(y(last[last.length - 1]))}" r="4.5" class="pace-dot"><title>Spent so far ${money(last[last.length - 1])}</title></circle>` : '';
   return `<svg class="chart" viewBox="0 0 ${w} ${height}" role="img" aria-label="Spending pace this month">${grid}
-    <line x1="${f(x(0))}" y1="${f(y(0))}" x2="${f(x(days - 1))}" y2="${f(y(budget))}" class="plan-line"><title>Even pace to ${money(budget)}</title></line>
+    <line x1="${f(x(0))}" y1="${f(y(0))}" x2="${f(x(days))}" y2="${f(y(budget))}" class="plan-line"><title>Even pace to ${money(budget)}</title></line>
     ${area}<polyline points="${pts}" class="pace-line"/>${end}${ticks}</svg>`;
 }
 
@@ -124,7 +132,7 @@ export function trendLine(points, { width = 560, height = 200, reference = 0, co
 export function ring(ratio, color, { size = 76, label = '' } = {}) {
   const r = size / 2 - 7;
   const c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(1, ratio));
+  const p = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
   return `<svg class="ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}">
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="8"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round"

@@ -3,7 +3,7 @@
 // is fetched by import() only then. Views read `state` and call the actions below; each action saves and tells
 // subscribers to redraw.
 
-import { currentMonth, setCurrency, todayIso } from './format.js';
+import { currentMonth, daysInMonth, isCurrency, setCurrency, todayIso } from './format.js';
 
 const KEY = 'tallyhouse.v1';
 const listeners = new Set();
@@ -15,8 +15,40 @@ const sampleData = () => import('./sample-data.js').then((m) => m.buildSampleDat
 /** Load saved data, or the sample household on a first visit. main.js awaits this before drawing. */
 export async function initStore() {
   state = readSaved() || (await sampleData());
-  state.debts ||= [];
   setCurrency(state.currency);
+  try {
+    localStorage.setItem(`${KEY}.probe`, '1');
+    localStorage.removeItem(`${KEY}.probe`);
+  } catch {
+    storage.failed = true;
+  }
+}
+
+/** Saving to localStorage failed (private mode, storage full or blocked); main.js shows a notice. */
+export const storage = { failed: false };
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Check a saved or imported state object and fill in collections added in later versions. Returns the cleaned
+ * state, or a reason it cannot be used.
+ */
+function checkShape(data) {
+  if (!isObj(data) || data.version !== 1) return { error: 'That file is not a Tallyhouse backup.' };
+  if (!Array.isArray(data.transactions) || !Array.isArray(data.categories)) return { error: 'The backup has no transactions or categories.' };
+  for (const key of ['bills', 'goals', 'debts']) {
+    if (data[key] !== undefined && !Array.isArray(data[key])) return { error: `The backup's ${key} list is damaged.` };
+  }
+  if (data.budgets !== undefined && !isObj(data.budgets)) return { error: "The backup's budgets are damaged." };
+  if (data.currency !== undefined && !isCurrency(data.currency)) return { error: `Unknown currency “${String(data.currency).slice(0, 8)}”.` };
+  const okTx = data.transactions.every((t) => isObj(t) && typeof t.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date)
+    && (t.type === 'income' || t.type === 'expense') && Number.isFinite(t.amount));
+  if (!okTx) return { error: 'Some transactions in the backup are damaged.' };
+  if (!data.categories.every((c) => isObj(c) && typeof c.id === 'string' && typeof c.name === 'string')) return { error: 'Some categories in the backup are damaged.' };
+  const clean = { household: 'My household', currency: 'USD', ...data, bills: data.bills || [], goals: data.goals || [], debts: data.debts || [], budgets: data.budgets || {} };
+  for (const b of clean.bills) if (!Array.isArray(b.paid)) b.paid = [];
+  sortTransactions(clean.transactions);
+  return { state: clean };
 }
 
 /** The month every page is looking at ("YYYY-MM"); not saved, it starts at this month each visit. */
@@ -26,8 +58,8 @@ function readSaved() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.transactions)) return parsed;
+      const checked = checkShape(JSON.parse(raw));
+      if (checked.state) return checked.state;
     }
   } catch {
     /* private mode or corrupt data: fall back to the sample household */
@@ -38,8 +70,10 @@ function readSaved() {
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    storage.failed = false;
   } catch {
-    /* storage full or blocked: keep working in memory */
+    // Storage full or blocked: keep working in memory and let the page say so.
+    storage.failed = true;
   }
 }
 
@@ -51,6 +85,11 @@ export function subscribe(fn) {
 function commit() {
   save();
   for (const fn of listeners) fn();
+}
+
+/** Newest first; same-day entries keep their order (Array.prototype.sort is stable). */
+function sortTransactions(list) {
+  list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
 function newId(prefix) {
@@ -82,14 +121,21 @@ export function saveTransaction(tx) {
     const i = state.transactions.findIndex((t) => t.id === tx.id);
     if (i !== -1) state.transactions[i] = { ...state.transactions[i], ...tx };
   } else {
-    state.transactions.push({ ...tx, id: newId('t') });
+    state.transactions.unshift({ ...tx, id: newId('t') });
   }
-  state.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  sortTransactions(state.transactions);
   commit();
 }
 
 export function deleteTransaction(id) {
+  const tx = state.transactions.find((t) => t.id === id);
   state.transactions = state.transactions.filter((t) => t.id !== id);
+  // A bill payment that is deleted leaves the bill unpaid for that month again.
+  const [kind, billId, month] = String(tx?.source || '').split(':');
+  if (kind === 'bill') {
+    const bill = state.bills.find((b) => b.id === billId);
+    if (bill) bill.paid = bill.paid.filter((m) => m !== month);
+  }
   commit();
 }
 
@@ -156,8 +202,8 @@ export function toggleBillPaid(id, month) {
   } else {
     bill.paid.push(month);
     const today = todayIso();
-    const due = `${month}-${String(bill.dueDay).padStart(2, '0')}`;
-    state.transactions.push({
+    const due = `${month}-${String(Math.min(bill.dueDay, daysInMonth(month))).padStart(2, '0')}`;
+    state.transactions.unshift({
       id: newId('t'),
       date: today.startsWith(month) ? today : due,
       type: 'expense',
@@ -167,7 +213,7 @@ export function toggleBillPaid(id, month) {
       note: 'Bill payment',
       source: marker,
     });
-    state.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    sortTransactions(state.transactions);
   }
   commit();
 }
@@ -204,6 +250,7 @@ export function contributeToGoal(id, cents) {
       payee: `Transfer to ${goal.name}`,
       note: 'Goal contribution',
     });
+    sortTransactions(state.transactions);
   }
   commit();
 }
@@ -228,28 +275,30 @@ export function deleteDebt(id) {
 /** Record a payment: the balance goes down and the payment is logged under Debt payments. */
 export function payDebt(id, cents) {
   const debt = state.debts.find((d) => d.id === id);
-  if (!debt || !(cents > 0)) return;
-  debt.balance = Math.max(0, debt.balance - cents);
+  if (!debt || !(cents > 0)) return 0;
+  // Never log more than was owed.
+  const applied = Math.min(cents, debt.balance);
+  if (!applied) return 0;
+  debt.balance -= applied;
   state.transactions.unshift({
     id: newId('t'),
     date: todayIso(),
     type: 'expense',
     categoryId: state.categories.some((c) => c.id === 'debt') ? 'debt' : expenseCategories()[0]?.id,
-    amount: cents,
+    amount: applied,
     payee: debt.name,
     note: 'Debt payment',
   });
+  sortTransactions(state.transactions);
   commit();
+  return applied;
 }
 
 // Settings ----------------------------------------------------------------------------------------------------
 
 export function updateSettings({ household, currency }) {
   if (household !== undefined) state.household = household;
-  if (currency) {
-    state.currency = currency;
-    setCurrency(currency);
-  }
+  if (currency && setCurrency(currency)) state.currency = currency;
   commit();
 }
 
@@ -261,15 +310,17 @@ export async function resetToSample() {
 
 export async function startEmpty() {
   const sample = await sampleData();
-  state = { ...sample, household: 'My household', transactions: [], bills: [], goals: [], debts: [], budgets: {} };
+  const currency = state?.currency || sample.currency;
+  state = { ...sample, household: 'My household', currency, transactions: [], bills: [], goals: [], debts: [], budgets: {} };
+  setCurrency(currency);
   commit();
 }
 
+/** Replace everything with a backup. A damaged file throws with a reason and leaves the current data untouched. */
 export function importData(data) {
-  if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.categories)) {
-    throw new Error('That file is not a Tallyhouse backup.');
-  }
-  state = { bills: [], goals: [], debts: [], budgets: {}, ...data };
-  setCurrency(state.currency || 'USD');
+  const checked = checkShape(data);
+  if (checked.error) throw new Error(checked.error);
+  state = checked.state;
+  setCurrency(state.currency);
   commit();
 }

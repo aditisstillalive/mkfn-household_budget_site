@@ -58,12 +58,11 @@ function filtered(month) {
     if (q && !`${t.payee} ${t.note} ${category(t.categoryId).name}`.toLowerCase().includes(q)) return false;
     return true;
   });
-  const by = {
-    newest: (a, b) => (a.date < b.date ? 1 : -1),
-    oldest: (a, b) => (a.date > b.date ? 1 : -1),
-    largest: (a, b) => b.amount - a.amount,
-  }[filters.sort];
-  return list.sort(by);
+  // The store keeps transactions newest first, with the latest entry first within a day; sorting is stable, so
+  // "oldest" reverses that order and "largest" keeps it for equal amounts.
+  if (filters.sort === 'oldest') return list.reverse();
+  if (filters.sort === 'largest') return list.sort((a, b) => b.amount - a.amount);
+  return list;
 }
 
 function exportCsv(list) {
@@ -84,6 +83,18 @@ function categoryPanel(month) {
         <span class="cat-filter-top"><span><span class="swatch" style="background:${r.category.color}"></span> ${esc(r.category.name)}</span><b>${money(r.amount, { whole: true })}</b></span>
         <span class="cat-filter-bar"><span style="width:${((r.amount / max) * 100).toFixed(1)}%;background:${r.category.color}"></span></span></button></li>`)
       .join('') || '<li class="empty">No spending yet.</li>'}</ul></aside>`;
+}
+
+function summaryHtml(month, list) {
+  const inSum = list.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const outSum = list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  return `<span><small>${esc(monthLabel(month))}</small><b>${list.length}</b> transactions</span>
+      <span><small>Money in</small><b class="in">${money(inSum)}</b></span>
+      <span><small>Money out</small><b>${money(outSum)}</b></span>
+      <span><small>Difference</small><b class="${inSum - outSum < 0 ? 'neg' : 'in'}">${money(inSum - outSum, { sign: true })}</b></span>
+      <span class="spacer"></span>
+      ${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
+      <button type="button" class="btn btn-ghost btn-sm" data-action="export">Export CSV</button>`;
 }
 
 function listHtml(list) {
@@ -112,8 +123,6 @@ export function render(root, params) {
   }
   const month = view.month;
   const list = filtered(month);
-  const inSum = list.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const outSum = list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const catOpts = state.categories
     .map((c) => `<option value="${c.id}"${filters.cat === c.id ? ' selected' : ''}>${esc(c.name)}</option>`)
     .join('');
@@ -131,28 +140,19 @@ export function render(root, params) {
       <button type="button" class="btn btn-ghost" data-action="add-income">＋ Income</button>
       <button type="button" class="btn btn-primary" data-action="add-expense">＋ Expense</button>
     </div>
-    <div class="summary-strip">
-      <span><small>${esc(monthLabel(month))}</small><b>${list.length}</b> transactions</span>
-      <span><small>Money in</small><b class="in">${money(inSum)}</b></span>
-      <span><small>Money out</small><b>${money(outSum)}</b></span>
-      <span><small>Difference</small><b class="${inSum - outSum < 0 ? 'neg' : 'in'}">${money(inSum - outSum, { sign: true })}</b></span>
-      <span class="spacer"></span>
-      ${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
-      <button type="button" class="btn btn-ghost btn-sm" data-action="export">Export CSV</button>
-    </div>
+    <div class="summary-strip">${summaryHtml(month, list)}</div>
     <div class="tx-layout">
       <section class="card tx-card">${listHtml(list)}</section>
       ${categoryPanel(month)}
     </div>`;
 
+  // Typing in search refreshes only the list and the totals, so the box itself (and any IME composition) is kept.
   const search = root.querySelector('.search');
   search.addEventListener('input', () => {
     filters.q = search.value;
-    const pos = search.selectionStart;
-    render(root, params);
-    const again = root.querySelector('.search');
-    again.focus();
-    again.setSelectionRange(pos, pos);
+    const now = filtered(month);
+    root.querySelector('.summary-strip').innerHTML = summaryHtml(month, now);
+    root.querySelector('.tx-card').innerHTML = listHtml(now);
   });
   for (const name of ['type', 'cat', 'sort']) {
     root.querySelector(`select[name=${name}]`).addEventListener('change', (e) => {
@@ -160,13 +160,16 @@ export function render(root, params) {
       render(root, params);
     });
   }
-  root.querySelector('[data-action=export]').addEventListener('click', () => exportCsv(list));
+  root.querySelector('.summary-strip').addEventListener('click', (e) => {
+    const action = e.target.closest('[data-action]')?.dataset.action;
+    if (action === 'export') exportCsv(filtered(month));
+    if (action === 'clear') {
+      Object.assign(filters, { q: '', type: 'all', cat: 'all' });
+      render(root, params);
+    }
+  });
   root.querySelector('[data-action=add-income]').addEventListener('click', () => openTransactionForm(null, 'income'));
   root.querySelector('[data-action=add-expense]').addEventListener('click', () => openTransactionForm(null, 'expense'));
-  root.querySelector('[data-action=clear]')?.addEventListener('click', () => {
-    Object.assign(filters, { q: '', type: 'all', cat: 'all' });
-    render(root, params);
-  });
   root.querySelector('.cat-filter').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-cat]');
     if (!btn) return;

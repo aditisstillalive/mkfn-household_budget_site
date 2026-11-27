@@ -63,6 +63,8 @@ export function render(root) {
     } catch (err) {
       toast(err instanceof SyntaxError ? 'That file is not valid JSON.' : err.message);
     }
+    // Clear the picker so choosing the same (fixed) file again fires another change.
+    e.target.value = '';
   });
   root.querySelector('[data-action=sample]').addEventListener('click', () => confirmAction({
     title: 'Reload the sample household?',

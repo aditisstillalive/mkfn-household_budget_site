@@ -196,6 +196,7 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 /* Charts ----------------------------------------------------------------------------------------------------- */
 .chart { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .grid.zero { stroke: var(--ink-soft); stroke-width: 1.2; }
 .chart .axis { font-size: 11px; fill: var(--ink-soft); }
 .bar-income { fill: var(--income); }
 .bar-spent { fill: var(--spend); }
@@ -253,7 +254,8 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 .bill-mini, .bill-list, .goal-mini, .source-list, .insights, .split-list { list-style: none; margin: 0; padding: 0; }
 .bill-mini li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--track); }
 .bill-mini li:last-child { border-bottom: 0; }
-.bill-date { display: grid; place-items: center; width: 46px; height: 42px; flex: none; border-radius: 10px; background: var(--track); font-size: 12px; text-align: center; line-height: 1.1; }
+.bill-date { display: grid; place-items: center; width: 46px; height: 42px; flex: none; border-radius: 10px; background: var(--track); font-size: 12px; text-align: center; line-height: 1.1; align-content: center; }
+.bill-date b { font-size: 15px; }
 .bill-mini .overdue .bill-date { background: var(--warn-bg); color: var(--danger); }
 .bill-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .bill-name small { color: var(--ink-soft); font-size: 12.5px; }
@@ -446,3 +448,6 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
   .budget-input { width: 92px; }
   .toast { bottom: 84px; }
 }
+
+/* Notice shown when the browser will not let the site save. */
+.storage-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--danger); font-size: 14px; }

@@ -8,7 +8,7 @@ import {
   spendByCategory, upcomingBills,
 } from '../calc.js';
 import { budgetBar, cashflowBars, donut, paceChart, ring } from '../charts.js';
-import { addMonths, currentMonth, esc, money, monthLabel, percent, shortDate } from '../format.js';
+import { addMonths, currentMonth, dayMonth, daysInMonth, esc, money, monthLabel, percent } from '../format.js';
 import { txRow } from './transaction-row.js';
 
 function delta(now, before, { goodWhenUp, label }) {
@@ -22,9 +22,11 @@ function delta(now, before, { goodWhenUp, label }) {
 
 function kpis(month) {
   const t = monthTotals(month);
-  // Mid-month, compare with the same point last month so a payday still to come does not look like a drop.
+  // Mid-month, compare with the same share of last month so a payday still to come does not look like a drop. The
+  // share is scaled to last month's length, and the last day of this month compares with all of last month.
   const partial = month === currentMonth();
-  const prev = monthTotals(addMonths(month, -1), partial ? new Date().getDate() : 31);
+  const before = addMonths(month, -1);
+  const prev = monthTotals(before, partial ? Math.round(monthProgress(month) * daysInMonth(before)) : 31);
   const label = partial ? 'vs this point last month' : 'vs last month';
   const b = budgetTotals(month);
   const progress = monthProgress(month);
@@ -41,6 +43,11 @@ function kpis(month) {
 function budgetCard(month) {
   const rows = budgetRows(month).filter((r) => r.budget).sort((a, b) => b.budget - a.budget).slice(0, 7);
   const pace = monthProgress(month);
+  if (!rows.length) {
+    return `<section class="card span-7"><header class="card-head"><h2>Budget vs actual</h2><a href="#/budgets">Budgets →</a></header>
+      <p class="empty">No monthly limits set yet. <a href="#/budgets">Set a budget</a> for each category, or fill the plan from
+      your three-month averages, and this card tracks spending against it.</p></section>`;
+  }
   return `<section class="card span-7"><header class="card-head"><h2>Budget vs actual</h2><a href="#/budgets">All budgets →</a></header>
     <ul class="budget-list">${rows
       .map((r) => `<li><a href="#/transactions?cat=${r.category.id}" class="budget-line">
@@ -76,11 +83,16 @@ function paceCard(month) {
   const progress = monthProgress(month);
   const expected = b.budget * progress;
   const ahead = spentSoFar - expected;
-  const note = progress >= 1
-    ? `Month closed at ${money(spentSoFar, { whole: true })} against a ${money(b.budget, { whole: true })} plan.`
-    : ahead > 0
+  const now = currentMonth();
+  const note = !b.budget
+    ? 'Set budgets to draw the even-pace line to your plan.'
+    : month < now
+      ? `Month closed at ${money(spentSoFar, { whole: true })} against a ${money(b.budget, { whole: true })} plan.`
+      : month > now
+        ? `This month has not started. ${money(b.budget, { whole: true })} is planned${spentSoFar ? `, ${money(spentSoFar, { whole: true })} already entered` : ''}.`
+        : ahead > 0
       ? `${money(ahead, { whole: true })} ahead of an even pace. Big bills early in the month often explain this.`
-      : `${money(-ahead, { whole: true })} under an even pace. Nicely done.`;
+        : `${money(-ahead, { whole: true })} under an even pace. Nicely done.`;
   return `<section class="card span-7"><header class="card-head"><h2>Spending pace</h2><span class="muted">${esc(monthLabel(month))}</span></header>
     ${paceChart(cum, b.budget)}
     <p class="chart-key"><span class="key key-pace"></span>Spent so far <span class="key key-plan"></span>Even pace to plan</p>
@@ -88,14 +100,20 @@ function paceCard(month) {
 }
 
 function billsCard() {
-  const due = upcomingBills(14).slice(0, 5);
-  const total = due.reduce((s, d) => s + d.bill.amount, 0);
+  const all = upcomingBills(14);
+  const due = all.slice(0, 5);
+  const overdue = all.filter((d) => d.overdue);
+  const soon = all.filter((d) => !d.overdue);
+  const sum = (list) => list.reduce((s, d) => s + d.bill.amount, 0);
+  const more = all.length - due.length;
+  const summary = `${money(sum(soon))} due in the next two weeks${overdue.length ? `, plus ${money(sum(overdue))} overdue` : ''}.`
+    + (more ? ` <a href="#/bills">${more} more on Bills →</a>` : '');
   return `<section class="card span-5"><header class="card-head"><h2>Bills due soon</h2><a href="#/bills">All bills →</a></header>
     ${due.length ? `<ul class="bill-mini">${due
-      .map((d) => `<li class="${d.overdue ? 'overdue' : ''}"><span class="bill-date"><b>${shortDate(d.date).split(' ').reverse().join(' ')}</b></span>
+      .map((d) => `<li class="${d.overdue ? 'overdue' : ''}"><span class="bill-date">${((p) => `<b>${esc(p.day)}</b><span>${esc(p.month)}</span>`)(dayMonth(d.date))}</span>
         <span class="bill-name">${esc(d.bill.name)}<small>${d.overdue ? 'Overdue' : d.inDays === 0 ? 'Due today' : `In ${d.inDays} day${d.inDays === 1 ? '' : 's'}`}${d.bill.autopay ? ' · autopay' : ''}</small></span>
         <b class="bill-amt">${money(d.bill.amount)}</b></li>`)
-      .join('')}</ul><p class="card-note">${money(total)} due in the next two weeks.</p>`
+      .join('')}</ul><p class="card-note">${summary}</p>`
       : '<p class="empty">No unpaid bills in the next two weeks.</p>'}</section>`;
 }
 
@@ -127,7 +145,7 @@ function goalsCard() {
   return `<section class="card span-5"><header class="card-head"><h2>Savings goals</h2><a href="#/goals">All goals →</a></header>
     <ul class="goal-mini">${state.goals
       .slice(0, 3)
-      .map((g) => `<li>${ring(g.saved / g.target, g.color, { size: 56, label: `${g.name} progress` })}
+      .map((g) => `<li>${ring(g.target ? g.saved / g.target : 0, g.color, { size: 56, label: `${g.name} progress` })}
         <span><b>${esc(g.name)}</b><small>${money(g.saved, { whole: true })} of ${money(g.target, { whole: true })}</small></span></li>`)
       .join('') || '<li class="empty">No goals yet.</li>'}</ul></section>`;
 }

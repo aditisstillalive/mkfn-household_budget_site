@@ -57,11 +57,17 @@ export function monthProgress(month) {
   return new Date().getDate() / daysInMonth(month);
 }
 
-/** One row per expense category that has a budget or spending this month. */
+/**
+ * One row per expense category that has a budget or spending this month. Spending filed under a category that no
+ * longer exists (or an income category) gets its own row, so the totals always match the month's spending.
+ */
 export function budgetRows(month) {
   const spent = new Map(spendByCategory(month).map((r) => [r.category.id, r.amount]));
   const progress = monthProgress(month);
-  return expenseCategories()
+  const listed = expenseCategories();
+  const known = new Set(listed.map((c) => c.id));
+  const extra = [...spent.keys()].filter((id) => !known.has(id)).map((id) => ({ ...category(id), kind: 'expense' }));
+  return [...listed, ...extra]
     .map((c) => {
       const budget = state.budgets[c.id] || 0;
       const actual = spent.get(c.id) || 0;
@@ -92,14 +98,22 @@ export function cashflow(month, count = 6) {
   return out;
 }
 
-/** Cumulative spending by day of month, for the pace chart. */
+/**
+ * Cumulative spending by day of month, for the pace chart. The line runs to today in the current month, or further
+ * if spending is already entered for later days, so it always ends on the same total as the month's KPIs.
+ */
 export function dailyCumulative(month) {
   const days = daysInMonth(month);
   const perDay = new Array(days).fill(0);
+  let latest = 0;
   for (const t of txInMonth(month)) {
-    if (t.type === 'expense') perDay[Number(t.date.slice(8, 10)) - 1] += t.amount;
+    if (t.type !== 'expense') continue;
+    const day = Math.min(days, Math.max(1, Number(t.date.slice(8, 10)) || 1));
+    perDay[day - 1] += t.amount;
+    latest = Math.max(latest, day);
   }
-  const lastDay = month === currentMonth() ? new Date().getDate() : month < currentMonth() ? days : 0;
+  const elapsed = month === currentMonth() ? new Date().getDate() : month < currentMonth() ? days : 0;
+  const lastDay = Math.max(elapsed, latest);
   let run = 0;
   return perDay.map((v, i) => {
     run += v;

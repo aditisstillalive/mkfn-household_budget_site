@@ -5,8 +5,11 @@
 
 const MAX_MONTHS = 600;
 
+/** Payment order: avalanche by rate, snowball by balance, each breaking ties with the other. */
 function order(debts, strategy) {
-  return [...debts].sort((a, b) => (strategy === 'snowball' ? a.balance - b.balance : b.apr - a.apr));
+  return [...debts].sort((a, b) => (strategy === 'snowball'
+    ? a.balance - b.balance || b.apr - a.apr
+    : b.apr - a.apr || a.balance - b.balance));
 }
 
 /**
@@ -14,7 +17,7 @@ function order(debts, strategy) {
  *   feasible: boolean }} totals[i] is the combined balance after month i (totals[0] is today).
  */
 export function planPayoff(debts, extra, strategy = 'avalanche') {
-  const live = order(debts.filter((d) => d.balance > 0), strategy).map((d) => ({ ...d }));
+  let live = order(debts.filter((d) => d.balance > 0), strategy).map((d) => ({ ...d }));
   const budget = live.reduce((s, d) => s + d.minPayment, 0) + Math.max(0, extra);
   const totals = [live.reduce((s, d) => s + d.balance, 0)];
   const cleared = [];
@@ -36,6 +39,8 @@ export function planPayoff(debts, extra, strategy = 'avalanche') {
       d.balance -= pay;
       left -= pay;
     }
+    // Snowball always targets whichever balance is now smallest.
+    if (strategy === 'snowball') live = order(live, strategy);
     for (const d of live) {
       if (left <= 0) break;
       if (d.balance <= 0) continue;
@@ -50,5 +55,5 @@ export function planPayoff(debts, extra, strategy = 'avalanche') {
     // A budget that does not even cover the interest never finishes.
     if (month > 12 && totals[month] >= totals[month - 12]) return { months: Infinity, interest, totals, cleared, feasible: false };
   }
-  return { months: month, interest, totals, cleared, feasible: month < MAX_MONTHS };
+  return { months: month, interest, totals, cleared, feasible: !live.some((d) => d.balance > 0) };
 }

@@ -8,7 +8,7 @@
 // page is drawn, so a screenshot script knows when to capture.
 
 import { addMonths, currentMonth, monthLabel } from './format.js';
-import { initStore, state, subscribe, setMonth, view } from './store.js';
+import { initStore, state, storage, subscribe, setMonth, view } from './store.js';
 
 const ROUTES = {
   '': { title: 'Overview', monthly: true, load: () => import('./views/overview.js') },
@@ -28,6 +28,18 @@ const monthText = document.getElementById('month-label');
 const householdName = document.getElementById('household-name');
 let current = null;
 let renderToken = 0;
+
+// Shown while the browser refuses to save (private mode, storage full or blocked).
+const storageNote = document.createElement('p');
+storageNote.className = 'storage-note';
+storageNote.setAttribute('role', 'status');
+storageNote.hidden = true;
+storageNote.textContent = 'This browser is not letting Tallyhouse save, so changes last only until this tab closes. '
+  + 'Download a backup from Settings to keep them.';
+root.before(storageNote);
+
+// Planning ahead is allowed up to a year out.
+const lastMonth = () => addMonths(currentMonth(), 12);
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -61,15 +73,16 @@ function draw() {
   if (!current) return;
   monthBar.hidden = !current.entry.monthly;
   monthText.textContent = monthLabel(view.month);
-  document.getElementById('month-next').disabled = view.month >= currentMonth();
+  document.getElementById('month-next').disabled = view.month >= lastMonth();
   householdName.textContent = state.household;
+  storageNote.hidden = !storage.failed;
   current.module.render(root, current.params);
   window.__shotReady = true;
 }
 
 document.getElementById('month-prev').addEventListener('click', () => setMonth(addMonths(view.month, -1)));
 document.getElementById('month-next').addEventListener('click', () => {
-  if (view.month < currentMonth()) setMonth(addMonths(view.month, 1));
+  if (view.month < lastMonth()) setMonth(addMonths(view.month, 1));
 });
 document.getElementById('month-today').addEventListener('click', () => setMonth(currentMonth()));
 

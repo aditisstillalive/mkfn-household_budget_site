@@ -57,8 +57,8 @@ function payForm(debt) {
     onSubmit: (v) => {
       const cents = parseMoney(v.amount);
       if (!(cents > 0)) return 'Enter an amount above zero.';
-      payDebt(debt.id, Math.min(cents, debt.balance));
-      toast(`${money(Math.min(cents, debt.balance))} paid toward ${debt.name}`);
+      const applied = payDebt(debt.id, cents);
+      toast(applied < cents ? `${money(applied)} paid: ${debt.name} is cleared` : `${money(applied)} paid toward ${debt.name}`);
       return null;
     },
   });

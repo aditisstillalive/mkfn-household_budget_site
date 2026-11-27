@@ -26,7 +26,7 @@ today, so every page has real figures you can change.
 | **Reports** | 6 or 12 months of income vs spending, share of income kept against 20%, any category's history against its budget, income sources, and a table of every category with sparklines. |
 | **Settings** | Household name and currency, a JSON backup you can download and restore, reload the sample or start blank, and a short guide to running a household budget. |
 
-The month switcher in the header moves every monthly page back through history. The site works at phone width: the
+The month switcher in the header moves every monthly page back through history, or up to a year ahead to plan. The site works at phone width: the
 navigation wraps into pills, the budget table turns into cards, and a floating ＋ button adds a transaction.
 
 ## Layout
