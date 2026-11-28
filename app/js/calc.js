@@ -139,6 +139,7 @@ export function groupSplit(month) {
       amount: groups.savings + leftover,
       share: income ? (groups.savings + leftover) / income : 0,
       guide: 0.2,
+      leftover,
     },
   ];
 }

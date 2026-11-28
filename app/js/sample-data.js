@@ -31,7 +31,7 @@ export const CATEGORIES = [
 const BUDGETS = {
   housing: 185000, groceries: 82000, utilities: 22000, phone: 11500, transport: 28000, childcare: 64000,
   insurance: 18500, health: 9000, dining: 22000, fun: 9000, household: 10000, clothing: 9000, pets: 8000,
-  gifts: 6000, debt: 25000, savings: 90000,
+  gifts: 6000, debt: 36500, savings: 90000,
 };
 
 const BILLS = [
@@ -48,7 +48,10 @@ const BILLS = [
 
 // Balances as of today, APR in percent, minimum monthly payment in cents.
 const DEBTS = [
-  { name: 'Visa credit card', balance: 234000, apr: 22.9, minPayment: 7000, color: '#c0392b' },
+  // A mix where the order matters: the smallest balance (an interest-free dental plan) is not the costliest debt (the
+  // card), so avalanche and snowball give different plans.
+  { name: 'Visa credit card', balance: 345000, apr: 22.9, minPayment: 9000, color: '#c0392b' },
+  { name: 'Dental payment plan', balance: 76000, apr: 0, minPayment: 9500, color: '#3d8fa6' },
   { name: 'Student loan (Ada)', balance: 1480000, apr: 4.5, minPayment: 16500, color: '#6d4c7d' },
 ];
 
@@ -130,7 +133,8 @@ export function buildSampleData() {
     }
     add(day(2), 'expense', 'savings', 60000, 'Transfer to Emergency fund', 'Pay yourself first');
     add(day(6), 'expense', 'debt', 16500, 'Student loan (Ada)', 'Minimum payment');
-    add(day(19), 'expense', 'debt', 8000, 'Visa credit card', 'Minimum plus a little');
+    add(day(12), 'expense', 'debt', 9500, 'Dental payment plan', 'Monthly instalment');
+    add(day(19), 'expense', 'debt', 10500, 'Visa credit card', 'Minimum plus a little');
     add(day(16), 'expense', 'savings', 25000, 'Transfer to Lisbon trip');
   }
 

@@ -93,8 +93,8 @@ function summaryHtml(month, list) {
       <span><small>Money out</small><b>${money(outSum)}</b></span>
       <span><small>Difference</small><b class="${inSum - outSum < 0 ? 'neg' : 'in'}">${money(inSum - outSum, { sign: true })}</b></span>
       <span class="spacer"></span>
-      ${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
-      <button type="button" class="btn btn-ghost btn-sm" data-action="export">Export CSV</button>`;
+      <div class="strip-actions">${filters.q || filters.type !== 'all' || filters.cat !== 'all' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="clear">Clear filters</button>' : ''}
+      <button type="button" class="btn btn-ghost btn-sm" data-action="export">Export CSV</button></div>`;
 }
 
 function listHtml(list) {
@@ -111,7 +111,7 @@ function listHtml(list) {
     .map(([date, items]) => {
       const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
       return `<h3 class="day-head"><span>${dayLabel(date)}</span><span>${money(net, { sign: true })}</span></h3>
-        <ul class="tx-list">${items.map((t) => txRow(t, category(t.categoryId))).join('')}</ul>`;
+        <ul class="tx-list">${items.map((t) => txRow(t, category(t.categoryId), { date: false })).join('')}</ul>`;
     })
     .join('');
 }

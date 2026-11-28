@@ -211,7 +211,9 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 .key-income { background: var(--income); } .key-spent { background: var(--spend); }
 .key-net { background: var(--honey); border-radius: 50%; border: 2px solid var(--forest); }
 .key-pace { background: var(--spend); height: 3px; }
-.key-plan { height: 0; border-top: 2px dashed var(--ink-soft); border-radius: 0; }
+.key-plan { width: 22px; height: 0; background: none; border-top: 2px dashed var(--ink-soft); border-radius: 0; margin-right: 2px; vertical-align: 3px; }
+.key-pace { width: 22px; margin-right: 2px; vertical-align: 2px; }
+.axis-year { font-weight: 600; }
 .key-due { background: #fff; border: 2px solid var(--accent); }
 .key-paid { background: var(--track); }
 .key-overdue { background: var(--danger); }
@@ -226,6 +228,7 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 .split-chips { list-style: none; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--track); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .split-chip { display: flex; flex-direction: column; font-size: 12.5px; color: var(--ink-soft); }
 .split-chip .swatch { margin-bottom: 4px; }
+.split-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-soft); }
 .split-chip b { font: 600 18px var(--serif); color: var(--ink); }
 .ring-figure { font: 700 15px var(--sans); fill: var(--ink); }
 .spark { display: block; }
@@ -250,6 +253,7 @@ section.card:not(.grid > *) { margin-bottom: 16px; }
 .summary-strip span { display: flex; flex-direction: column; }
 .summary-strip small { font-size: 12px; color: var(--ink-soft); }
 .summary-strip b { font: 600 19px var(--serif); }
+.strip-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .bill-mini, .bill-list, .goal-mini, .source-list, .insights, .split-list { list-style: none; margin: 0; padding: 0; }
 .bill-mini li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--track); }
@@ -421,6 +425,11 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
   .tx-actions .icon-btn { width: 28px; height: 28px; }
   .summary-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 10px 14px; }
   .summary-strip .spacer { display: none; }
+  .strip-actions { grid-column: 1 / -1; }
+  .strip-actions .btn { flex: 1; }
+  /* Transactions has its own Income and Expense buttons, so the floating add button would only cover rows. */
+  body[data-route="transactions"] .add-btn { display: none; }
+  #view { padding-bottom: 72px; }
   .summary-strip b { font-size: 16px; }
   .cal-cell { min-height: 52px; padding: 2px; }
   .cal-bill { font-size: 0; height: 6px; padding: 0; border-left: 0; background: var(--c); }

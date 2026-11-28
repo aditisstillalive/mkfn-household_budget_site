@@ -73,7 +73,8 @@ function whereCard(month) {
       .join('')}</ul></div>
     <ul class="split-chips">${groupSplit(month)
       .map((g) => `<li class="split-chip"><span class="swatch split-${g.key}"></span>${g.label}<b>${money(g.amount, { whole: true })}</b><small>${percent(g.share)} of income</small></li>`)
-      .join('')}</ul></section>`;
+      .join('')}</ul>
+    ${((s) => (s.leftover ? `<p class="split-note">Savings &amp; debt counts transfers, debt payments and the ${money(s.leftover, { whole: true })} of income not spent yet.</p>` : ''))(groupSplit(month)[2])}</section>`;
 }
 
 function paceCard(month) {

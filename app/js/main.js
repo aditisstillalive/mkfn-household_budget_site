@@ -98,6 +98,8 @@ function draw() {
   monthText.textContent = monthLabel(view.month);
   document.getElementById('month-next').disabled = view.month >= lastMonth();
   householdName.textContent = state.household;
+  // Lets the stylesheet adjust per page (the phone's floating add button hides where the page has its own).
+  document.body.dataset.route = current.key || 'overview';
   storageNote.hidden = !storage.failed;
   current.module.render(root, current.params);
   window.__shotReady = true;

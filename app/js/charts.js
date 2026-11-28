@@ -104,10 +104,13 @@ export function paceChart(cumulative, budget, { height = 170 } = {}) {
     ${area}<polyline points="${pts}" class="pace-line"/>${end}${ticks}</svg>`;
 }
 
-/** A single series over months, with an optional dashed reference value (a budget). */
-export function trendLine(points, { width = 560, height = 200, reference = 0, color = 'var(--accent)', axis = moneyAxis, label = money } = {}) {
+/**
+ * A single series over months, with an optional dashed reference value (a budget). With `years`, a second axis row
+ * gives the year under the first point and wherever the year changes, for series that run over several years.
+ */
+export function trendLine(points, { width = 560, height = 200, reference = 0, color = 'var(--accent)', axis = moneyAxis, label = money, years = false } = {}) {
   const w = width;
-  const pad = { l: 44, r: 12, t: 14, b: 26 };
+  const pad = { l: 44, r: 12, t: 14, b: years ? 40 : 26 };
   const max = niceMax(Math.max(reference, ...points.map((p) => p.amount), 1));
   const ih = height - pad.t - pad.b;
   const x = (i) => pad.l + (i / Math.max(1, points.length - 1)) * (w - pad.l - pad.r);
@@ -118,8 +121,10 @@ export function trendLine(points, { width = 560, height = 200, reference = 0, co
     .join('');
   const pts = points.map((p, i) => `${f(x(i))},${f(y(p.amount))}`).join(' ');
   const dots = points
-    .map((p, i) => `<circle cx="${f(x(i))}" cy="${f(y(p.amount))}" r="3.5" fill="${color}"><title>${monthShort(p.month)} ${label(p.amount)}</title></circle>
-      <text x="${f(x(i))}" y="${height - 8}" text-anchor="middle" class="axis">${monthShort(p.month).slice(0, 3)}</text>`)
+    .map((p, i) => `<circle cx="${f(x(i))}" cy="${f(y(p.amount))}" r="3.5" fill="${color}"><title>${monthShort(p.month)} ${p.month.slice(0, 4)}: ${label(p.amount)}</title></circle>
+      <text x="${f(x(i))}" y="${height - (years ? 22 : 8)}" text-anchor="middle" class="axis">${monthShort(p.month).slice(0, 3)}</text>${
+  years && (i === 0 || p.month.slice(0, 4) !== points[i - 1].month.slice(0, 4))
+    ? `<text x="${f(x(i))}" y="${height - 6}" text-anchor="middle" class="axis axis-year">${p.month.slice(0, 4)}</text>` : ''}`)
     .join('');
   const ref = reference
     ? `<line x1="${pad.l}" x2="${w - pad.r}" y1="${f(y(reference))}" y2="${f(y(reference))}" class="plan-line"><title>Target ${label(reference)}</title></line>`

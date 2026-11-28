@@ -107,7 +107,7 @@ export function render(root) {
             <label><input type="radio" name="strategy" value="snowball"${plan.strategy === 'snowball' ? ' checked' : ''}><span>Snowball</span></label></div>
           <button type="submit" class="btn btn-ghost btn-sm">Update plan</button>
         </form>
-        ${debts.length ? trendLine(points, { color: 'var(--spend)', height: 190 }) : '<p class="empty">No debts. Keep it that way: pay cards in full each month.</p>'}
+        ${debts.length ? trendLine(points, { color: 'var(--spend)', height: 200, years: true }) : '<p class="empty">No debts. Keep it that way: pay cards in full each month.</p>'}
         ${debts.length ? `<p class="card-note"><b>${plan.strategy === 'avalanche' ? 'Avalanche' : 'Snowball'}:</b> debt-free by ${esc(describe(chosen))}, ${money(chosen.interest, { whole: true })} in interest.
           ${other.months === chosen.months && other.interest === chosen.interest
             ? `${plan.strategy === 'avalanche' ? 'Snowball' : 'Avalanche'} gives the same result here: the same debt comes first either way.`
